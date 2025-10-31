@@ -550,8 +550,6 @@ pub(crate) mod mmap {
 
     #[link(name = "c")]
     unsafe extern "C" {
-        /// <https://man7.org/linux/man-pages/man3/sysconf.3.html>
-        pub safe fn sysconf(name: i32) -> i64;
         /// <https://man7.org/linux/man-pages/man2/mmap.2.html>
         #[cfg_attr(
             any(

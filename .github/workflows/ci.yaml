@@ -88,8 +88,8 @@ jobs:
           toolchain: nightly
           components: rust-src, miri
       - run:
-        # need the ip command
-         apt install iproute2 -y
+          # need the ip command
+          apt-get update && apt-get install iproute2 -y
       - run: cargo fetch
       - name: build eBPF
         run: |

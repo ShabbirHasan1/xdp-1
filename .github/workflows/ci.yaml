@@ -75,6 +75,9 @@ jobs:
         run: cargo miri nextest run -j 4
 
   integ-test:
+    # Disable for now, unfortunately the codeberg hosted runners don't allow
+    # manipulation of network namespaces
+    if: false
     runs-on: codeberg-medium
     container:
       image: node:25-trixie
@@ -86,7 +89,7 @@ jobs:
       - uses: https://github.com/dtolnay/rust-toolchain@master
         with:
           toolchain: nightly
-          components: rust-src, miri
+          components: rust-src
       - run:
           # need the ip command
           apt-get update && apt-get install iproute2 -y
@@ -140,6 +143,6 @@ jobs:
     runs-on: codeberg-tiny
     container:
       image: node:25-trixie
-    needs: [lint, test, miri-test, integ-test, docs, publish-check]
+    needs: [lint, test, miri-test, docs, publish-check]
     steps:
       - run: echo "All test jobs passed"

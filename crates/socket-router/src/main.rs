@@ -119,7 +119,7 @@ pub fn socket_router(ctx: XdpContext) -> Action {
 /// A dummy xdp program that always passes. This is needed because a veth pair
 /// must have an XDP program on both sides
 #[xdp]
-pub fn dummy(ctx: XdpContext) -> Action {
+pub fn dummy(_ctx: XdpContext) -> Action {
     xdp_action::XDP_PASS
 }
 

@@ -14,11 +14,7 @@ name: CI
 jobs:
   lint:
     name: Lint
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-24.04
-    runs-on: ${{ matrix.os }}
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -37,7 +33,7 @@ jobs:
           cargo clippy --all-targets --all-features -- -D warnings
 
   test:
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -48,7 +44,7 @@ jobs:
         run: cargo test
 
   miri-test:
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     env:
       BPF_LINKER_VERSION: "v0.9.13"
     steps:
@@ -73,7 +69,7 @@ jobs:
         run: cargo miri nextest run -j 4
 
   integ-test:
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     env:
       BPF_LINKER_VERSION: "v0.9.13"
     steps:
@@ -96,7 +92,7 @@ jobs:
         run: cargo test
 
   docs:
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     env:
       RUSTDOCFLAGS: "-D warnings"
     steps:
@@ -108,14 +104,14 @@ jobs:
 
   deny-check:
     name: cargo-deny
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
 
   publish-check:
     name: Publish Check
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -124,7 +120,7 @@ jobs:
         run: cargo publish --dry-run
 
   test_success:
-    runs-on: ubuntu-24.04
+    runs-on: small@actions-tiny.aburayama.m.codeberg.org
     needs: [lint, test, miri-test, integ-test, docs, publish-check]
     steps:
       - run: echo "All test jobs passed"

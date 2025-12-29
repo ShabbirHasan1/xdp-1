@@ -24,7 +24,7 @@ pub trait Slab {
 /// allocated once before entering an I/O loop
 pub struct HeapSlab {
     vd: std::collections::VecDeque<Packet>,
-    packets_size: usize,
+    size: usize,
 }
 
 impl HeapSlab {
@@ -33,7 +33,7 @@ impl HeapSlab {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             vd: std::collections::VecDeque::with_capacity(capacity),
-            packets_size: 0,
+            size: 0,
         }
     }
 }
@@ -48,7 +48,7 @@ impl Slab for HeapSlab {
     /// The total size of packet in the slab
     #[inline]
     fn size(&self) -> usize {
-        self.packets_size
+        self.size
     }
 
     /// True if the slab is empty
@@ -67,7 +67,7 @@ impl Slab for HeapSlab {
     #[inline]
     fn pop_back(&mut self) -> Option<Packet> {
         self.vd.pop_back().map(|packet| {
-            self.packets_size -= packet.len();
+            self.size -= packet.len();
             packet
         })
     }
@@ -76,7 +76,7 @@ impl Slab for HeapSlab {
     #[inline]
     fn push_front(&mut self, item: Packet) -> Option<Packet> {
         if self.available() > 0 {
-            self.packets_size += item.len();
+            self.size += item.len();
             self.vd.push_front(item);
             None
         } else {

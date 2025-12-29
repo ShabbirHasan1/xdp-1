@@ -184,3 +184,89 @@ macro_rules! slab {
 }
 
 slab!(StackSlab, usize);
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Packet,
+        slab::{HeapSlab, Slab, StackSlab},
+    };
+
+    #[test]
+    fn heap_slab_size_test() {
+        let mut slab = HeapSlab::with_capacity(3);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 64,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 128,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 32,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        assert_eq!(slab.available(), 0);
+        assert_eq!(slab.len(), 3);
+        assert_eq!(slab.size(), 224);
+    }
+
+    #[test]
+    fn stack_slab_size_test() {
+        let mut slab = StackSlab::<4>::new();
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 64,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 128,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 32,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        assert_eq!(slab.available(), 1);
+        assert_eq!(slab.len(), 3);
+        assert_eq!(slab.size(), 224);
+    }
+}

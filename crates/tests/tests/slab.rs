@@ -28,6 +28,7 @@ fn edge_conditions() {
     assert!(ss.is_empty());
     assert_eq!(ss.available(), CAP);
     assert_eq!(ss.len(), 0);
+    assert_eq!(ss.size(), 0);
 
     for _ in 0..CAP {
         let packet = unsafe { umem.alloc() }.unwrap();

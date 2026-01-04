@@ -8,6 +8,8 @@ pub trait Slab {
     fn available(&self) -> usize;
     /// The number of occupied slots
     fn len(&self) -> usize;
+    /// The total data size of occupied slots
+    fn size(&self) -> usize;
     /// True if the slab is empty
     fn is_empty(&self) -> bool;
     /// Pushes a packet to the slab, returning the packet if the slab is at capacity
@@ -22,6 +24,7 @@ pub trait Slab {
 /// allocated once before entering an I/O loop
 pub struct HeapSlab {
     vd: std::collections::VecDeque<Packet>,
+    size: usize,
 }
 
 impl HeapSlab {
@@ -30,6 +33,7 @@ impl HeapSlab {
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             vd: std::collections::VecDeque::with_capacity(capacity),
+            size: 0,
         }
     }
 }
@@ -39,6 +43,12 @@ impl Slab for HeapSlab {
     #[inline]
     fn len(&self) -> usize {
         self.vd.len()
+    }
+
+    /// The total size of packets in the slab
+    #[inline]
+    fn size(&self) -> usize {
+        self.size
     }
 
     /// True if the slab is empty
@@ -56,13 +66,17 @@ impl Slab for HeapSlab {
     /// Pops the front packet if any
     #[inline]
     fn pop_back(&mut self) -> Option<Packet> {
-        self.vd.pop_back()
+        self.vd.pop_back().map(|packet| {
+            self.size -= packet.len();
+            packet
+        })
     }
 
     /// Pushes a packet to the front, returning `Some` if the slab is at capacity
     #[inline]
     fn push_front(&mut self, item: Packet) -> Option<Packet> {
         if self.available() > 0 {
+            self.size += item.len();
             self.vd.push_front(item);
             None
         } else {
@@ -90,6 +104,7 @@ macro_rules! slab {
             ring: [$crate::Packet; N],
             read: $int,
             write: $int,
+            size: usize,
         }
 
         impl<const N: usize> $name<N> {
@@ -103,6 +118,7 @@ macro_rules! slab {
                     ring: unsafe { std::mem::zeroed() },
                     read: 0,
                     write: 0,
+                    size: 0,
                 }
             }
         }
@@ -116,6 +132,12 @@ macro_rules! slab {
                 } else {
                     <$int>::MAX as usize - self.read as usize + self.write as usize + 1
                 }
+            }
+
+            /// The total size of packets in the slab
+            #[inline]
+            fn size(&self) -> usize {
+                self.size
             }
 
             /// True if the slab is empty
@@ -139,7 +161,9 @@ macro_rules! slab {
 
                 let index = self.read as usize % N;
                 self.read = self.read.wrapping_add(1);
-                Some(self.ring[index].__inner_copy())
+                let packet = self.ring[index].__inner_copy();
+                self.size -= packet.len();
+                Some(packet)
             }
 
             /// Pushes a packet to the front, returning `Some` if the slab is at capacity
@@ -148,6 +172,7 @@ macro_rules! slab {
                 if self.available() > 0 {
                     let index = self.write as usize % N;
                     self.write = self.write.wrapping_add(1);
+                    self.size += item.len();
                     self.ring[index] = item;
                     None
                 } else {
@@ -159,3 +184,89 @@ macro_rules! slab {
 }
 
 slab!(StackSlab, usize);
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Packet,
+        slab::{HeapSlab, Slab, StackSlab},
+    };
+
+    #[test]
+    fn heap_slab_size_test() {
+        let mut slab = HeapSlab::with_capacity(3);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 64,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 128,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 32,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        assert_eq!(slab.available(), 0);
+        assert_eq!(slab.len(), 3);
+        assert_eq!(slab.size(), 224);
+    }
+
+    #[test]
+    fn stack_slab_size_test() {
+        let mut slab = StackSlab::<4>::new();
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 64,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 128,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        let packet = Packet {
+            data: std::ptr::null_mut(),
+            capacity: 0,
+            head: 0,
+            tail: 32,
+            base: std::ptr::null(),
+            options: 0,
+        };
+        slab.push_front(packet);
+
+        assert_eq!(slab.available(), 1);
+        assert_eq!(slab.len(), 3);
+        assert_eq!(slab.size(), 224);
+    }
+}

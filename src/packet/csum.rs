@@ -1,4 +1,19 @@
-//! Utitlities for calculating [internet checksums](https://en.wikipedia.org/wiki/Internet_checksum)
+#![cfg(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64"))]
+
+//! Utilities for calculating [internet checksums](https://en.wikipedia.org/wiki/Internet_checksum)
+
+macro_rules! impl_block {
+    ($x86:block, $aarch64:block) => {
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        {
+            $x86
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            $aarch64
+        }
+    };
+}
 
 /// Folds a running checksum calculation to a 16-bit value appropriate for use
 /// in a checksum field
@@ -22,11 +37,25 @@ pub fn to_u16(mut csum: u32) -> u16 {
 pub fn add(mut a: u32, b: u32) -> u32 {
     // SAFETY: asm
     unsafe {
-        std::arch::asm!(
-            "addl {b:e}, {a:e}",
-            "adcl $0, {a:e}",
-            a = inout(reg) a,
-            b = in(reg) b,
+        impl_block!(
+            {
+                std::arch::asm!(
+                    "addl {b:e}, {a:e}",
+                    "adcl $0, {a:e}",
+                    a = inout(reg) a,
+                    b = in(reg) b,
+                    options(att_syntax)
+                );
+            },
+            {
+                std::arch::asm!(
+                    "adds {a:w}, {a:w}, {b:w}",
+                    "adc {a:w}, {a:w}, {zero:w}",
+                    a = inout(reg) a,
+                    b = in(reg) b,
+                    zero = in(reg) 0,
+                );
+            }
         );
     }
 
@@ -85,16 +114,39 @@ pub fn partial(mut buf: &[u8], sum: u32) -> u32 {
 
         // SAFETY: asm
         unsafe {
-            std::arch::asm!(
-                "addq 0*8({buf}), {sum}",
-                "adcq 1*8({buf}), {sum}",
-                "adcq 2*8({buf}), {sum}",
-                "adcq 3*8({buf}), {sum}",
-                "adcq 4*8({buf}), {sum}",
-                "adcq $0, {sum}",
-                buf = in(reg) bytes.as_ptr(),
-                sum = inout(reg) sum,
-                options(att_syntax)
+            impl_block!(
+                {
+                    std::arch::asm!(
+                        "addq 0*8({buf}), {sum}",
+                        "adcq 1*8({buf}), {sum}",
+                        "adcq 2*8({buf}), {sum}",
+                        "adcq 3*8({buf}), {sum}",
+                        "adcq 4*8({buf}), {sum}",
+                        "adcq $0, {sum}",
+                        buf = in(reg) bytes.as_ptr(),
+                        sum = inout(reg) sum,
+                        options(att_syntax)
+                    );
+                },
+                {
+                    std::arch::asm!(
+                        "ldr {tmp},[{buf}],#0",
+                        "adds {sum}, {sum}, {tmp}",
+                        "ldr {tmp},[{buf}],#0",
+                        "adcs {sum}, {sum}, {tmp}",
+                        "ldr {tmp},[{buf}],#0",
+                        "adcs {sum}, {sum}, {tmp}",
+                        "ldr {tmp},[{buf}],#0",
+                        "adcs {sum}, {sum}, {tmp}",
+                        "ldr {tmp},[{buf}],#0",
+                        "adcs {sum}, {sum}, {tmp}",
+                        "adc {sum}, {sum}, {zero}",
+                        buf = in(reg) bytes.as_ptr(),
+                        sum = inout(reg) sum,
+                        tmp = out(reg) _,
+                        zero = in(reg) 0,
+                    );
+                }
             );
         }
 

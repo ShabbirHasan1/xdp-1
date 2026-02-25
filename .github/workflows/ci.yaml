@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+env:
+  BPF_LINKER_VERSION: "v0.9.13"
+
 name: CI
 jobs:
   lint:
@@ -40,8 +43,15 @@ jobs:
       image: node:25-trixie
     steps:
       - uses: https://github.com/actions/checkout@v6
-      - uses: https://github.com/dtolnay/rust-toolchain@stable
+      - uses: https://github.com/dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          components: rust-src
       - run: cargo fetch --target x86_64-unknown-linux-gnu
+      - name: build eBPF
+        run: |
+          (cd /usr/bin && curl -L https://github.com/aya-rs/bpf-linker/releases/download/${BPF_LINKER_VERSION}/bpf-linker-x86_64-unknown-linux-gnu.tar.gz | tar xzf - bpf-linker)
+          ./build_ebpf.sh
       - name: cargo test build
         run: cargo build --tests --workspace
       - name: cargo test
@@ -80,8 +90,6 @@ jobs:
     runs-on: codeberg-medium
     container:
       image: node:25-trixie
-    env:
-      BPF_LINKER_VERSION: "v0.9.13"
     steps:
       - uses: https://github.com/actions/checkout@v6
       - uses: https://github.com/dtolnay/rust-toolchain@master

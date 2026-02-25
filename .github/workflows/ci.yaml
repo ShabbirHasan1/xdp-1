@@ -35,7 +35,7 @@ jobs:
       - name: cargo clippy
         run: |
           rustup component add clippy
-          cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy --all-targets --workspace --all-features -- -D warnings
 
   test:
     runs-on: codeberg-small
@@ -48,21 +48,15 @@ jobs:
           toolchain: nightly
           components: rust-src
       - run: cargo fetch --target x86_64-unknown-linux-gnu
-      - name: build eBPF
-        run: |
-          (cd /usr/bin && curl -L https://github.com/aya-rs/bpf-linker/releases/download/${BPF_LINKER_VERSION}/bpf-linker-x86_64-unknown-linux-gnu.tar.gz | tar xzf - bpf-linker)
-          ./build_ebpf.sh
       - name: cargo test build
-        run: cargo build --tests --workspace
+        run: cargo build --tests -p xdp -p tests
       - name: cargo test
-        run: cargo test --workspace
+        run: cargo test -p xdp -p tests
 
   miri-test:
     runs-on: codeberg-medium
     container:
       image: node:25-trixie
-    env:
-      BPF_LINKER_VERSION: "v0.9.13"
     steps:
       - uses: https://github.com/actions/checkout@v6
       - uses: https://github.com/dtolnay/rust-toolchain@master

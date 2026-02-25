@@ -43,9 +43,9 @@ jobs:
       - uses: https://github.com/dtolnay/rust-toolchain@stable
       - run: cargo fetch --target x86_64-unknown-linux-gnu
       - name: cargo test build
-        run: cargo build --tests
+        run: cargo build --tests --workspace
       - name: cargo test
-        run: cargo test
+        run: cargo test --workspace
 
   miri-test:
     runs-on: codeberg-medium
